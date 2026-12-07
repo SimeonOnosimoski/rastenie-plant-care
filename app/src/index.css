@@ -1,0 +1,29 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html {
+  font-size: 17px;
+  -webkit-tap-highlight-color: transparent;
+}
+
+@layer components {
+  .btn {
+    @apply inline-flex min-h-[48px] flex-wrap items-center justify-center rounded-xl px-5 text-center font-semibold leading-snug transition-colors select-none;
+  }
+  .btn-primary {
+    @apply btn bg-terra text-white active:bg-terra-dark;
+  }
+  .btn-secondary {
+    @apply btn bg-forest-pale text-forest-dark active:bg-forest-light active:text-white;
+  }
+  .card {
+    @apply rounded-2xl bg-white p-4 shadow-sm;
+  }
+  .field-label {
+    @apply mb-1 block text-sm font-semibold text-forest;
+  }
+  .field-input {
+    @apply min-h-[48px] w-full rounded-xl border border-forest-pale bg-white px-3 text-base text-forest-dark focus:border-forest focus:outline-none;
+  }
+}
