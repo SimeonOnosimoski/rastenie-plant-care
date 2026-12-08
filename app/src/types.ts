@@ -19,7 +19,10 @@ export interface Diagnosis {
 }
 
 export interface Schedules {
+  /** Основен интервал (надвор од зима). */
   wateringDays: number;
+  /** Зимски интервал, ако е познат од водичот за нега. */
+  wateringDaysWinter?: number;
   /** null = растението мрази мокри лисја (сукуленти, мушкатли...) */
   mistingDays: number | null;
   fertilizingDays: number;

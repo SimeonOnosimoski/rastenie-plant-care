@@ -33,5 +33,6 @@ The Worker is only needed for photo identification; see [`worker/README.md`](wor
 
 - The app token is built into the app and can be extracted from it, so it is not real user authentication.
 - The Worker has no rate limit.
+- The app is shown as „Растение“ on the device; "Mojot Cvet" is the project name.
 - The user interface is in Macedonian only.
 - No automated tests yet.

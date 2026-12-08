@@ -12,8 +12,10 @@ import { fetchCareGuide, identifyPlant, isApiConfigured } from "../lib/api";
 import { fileToScaledDataUrl } from "../lib/image";
 import { newId } from "../lib/id";
 import { addDaysISO, todayISO } from "../lib/dates";
+import { wateringInterval } from "../lib/intervals";
 
 interface Props {
+  winterMode: boolean;
   onSave: (plant: Plant) => void;
 }
 
@@ -179,11 +181,16 @@ function buildPlant(preset: PresetPlant, nickname: string, photo: string | null)
 }
 
 /** Го мапира одговорот од /care-guide во локален Plant (старата CareGuideMk форма). */
-function guideToPlant(guide: CareGuideResponse, photo: string | null): Plant {
+function guideToPlant(guide: CareGuideResponse, photo: string | null, winter: boolean): Plant {
   const today = todayISO();
   const s = guide.schedules;
   const mistingDays = typeof s.mistingDays === "number" ? s.mistingDays : null;
   const guideMk = guide.careGuideMk;
+  // Основата е летниот интервал; сезонскиот одговор на серверот не се множи повторно.
+  const watering = {
+    wateringDays: s.wateringDaysSummer ?? s.wateringDays,
+    ...(s.wateringDaysWinter !== undefined ? { wateringDaysWinter: s.wateringDaysWinter } : {}),
+  };
   const careGuideMk: CareGuideMk = {
     wateringDetail: guideMk.wateringDetail,
     seasonalNote: guideMk.seasonalNote,
@@ -204,12 +211,12 @@ function guideToPlant(guide: CareGuideResponse, photo: string | null): Plant {
     latinName: guide.latinName,
     shortSummaryMk: guide.shortSummaryMk,
     schedules: {
-      wateringDays: s.wateringDays,
+      ...watering,
       mistingDays,
       fertilizingDays: s.fertilizingDays,
       rotatingDays: s.rotatingDays,
     },
-    nextWaterDate: addDaysISO(today, s.wateringDays),
+    nextWaterDate: addDaysISO(today, wateringInterval({ ...watering, mistingDays, fertilizingDays: s.fertilizingDays, rotatingDays: s.rotatingDays }, winter)),
     nextMistDate: mistingDays !== null ? addDaysISO(today, mistingDays) : null,
     nextFertilizeDate: addDaysISO(today, s.fertilizingDays),
     nextRotateDate: addDaysISO(today, s.rotatingDays),
@@ -231,7 +238,7 @@ function pruningText(guide: CareGuideResponse): string {
   );
 }
 
-export default function AddPlantScreen({ onSave }: Props) {
+export default function AddPlantScreen({ winterMode, onSave }: Props) {
   const [photo, setPhoto] = useState<string | null>(null);
   const [candidates, setCandidates] = useState<IdentifyCandidate[] | null>(null);
   const [showManual, setShowManual] = useState(false);
@@ -429,7 +436,7 @@ export default function AddPlantScreen({ onSave }: Props) {
 
         <button
           type="button"
-          onClick={() => onSave(guideToPlant(guide, photo))}
+          onClick={() => onSave(guideToPlant(guide, photo, winterMode))}
           className="btn-primary mb-2 w-full gap-2"
         >
           <Check className="h-5 w-5" />

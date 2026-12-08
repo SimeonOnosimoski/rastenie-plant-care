@@ -23,9 +23,7 @@ import {
   applyNotificationSchedule,
   requestNotificationPermission,
 } from "./lib/notifications";
-
-/** Зимски режим: полевањето и прскањето се рачунаат со 1.4x подолги интервали. */
-const WINTER_INTERVAL_MULTIPLIER = 1.4;
+import { mistingInterval, wateringInterval } from "./lib/intervals";
 
 export default function App() {
   const [tab, setTab] = useState<Tab>("today");
@@ -37,6 +35,7 @@ export default function App() {
     time: "08:30",
   });
   const [ready, setReady] = useState(false);
+  const [loadError, setLoadError] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -47,7 +46,14 @@ export default function App() {
       const savedWinter = await loadWinterMode();
       const winter = savedWinter ?? isWinterSeason();
       setWinterMode(winter);
-      const stored = await loadPlants();
+      let stored: Plant[] | null;
+      try {
+        stored = await loadPlants();
+      } catch {
+        // Не запишувај ништо: постојните податоци мора да останат недопрени.
+        setLoadError(true);
+        return;
+      }
       let initial: Plant[];
       if (stored === null) {
         initial = makeSamplePlants();
@@ -101,18 +107,12 @@ export default function App() {
           case "water":
             return {
               ...p,
-              nextWaterDate: addDaysISO(
-                today,
-                Math.round(p.schedules.wateringDays * (winter ? WINTER_INTERVAL_MULTIPLIER : 1)),
-              ),
+              nextWaterDate: addDaysISO(today, wateringInterval(p.schedules, winter)),
             };
           case "mist":
             return {
               ...p,
-              nextMistDate: addDaysISO(
-                today,
-                Math.round((p.schedules.mistingDays ?? 1) * (winter ? WINTER_INTERVAL_MULTIPLIER : 1)),
-              ),
+              nextMistDate: addDaysISO(today, mistingInterval(p.schedules, winter)),
             };
           case "fertilize":
             return { ...p, nextFertilizeDate: addDaysISO(today, p.schedules.fertilizingDays) };
@@ -125,18 +125,21 @@ export default function App() {
   }
 
   function snoozeTask(plantId: string, kind: TaskKind) {
+    const today = todayISO();
+    // Одложи за утре, дури и ако задачата веќе доцни.
+    const later = (date: string) => addDaysISO(date > today ? date : today, 1);
     updatePlants(
       plants.map((p) => {
         if (p.id !== plantId) return p;
         switch (kind) {
           case "water":
-            return { ...p, nextWaterDate: addDaysISO(p.nextWaterDate, 1) };
+            return { ...p, nextWaterDate: later(p.nextWaterDate) };
           case "mist":
-            return { ...p, nextMistDate: addDaysISO(p.nextMistDate ?? todayISO(), 1) };
+            return { ...p, nextMistDate: later(p.nextMistDate ?? today) };
           case "fertilize":
-            return { ...p, nextFertilizeDate: addDaysISO(p.nextFertilizeDate, 1) };
+            return { ...p, nextFertilizeDate: later(p.nextFertilizeDate) };
           case "rotate":
-            return { ...p, nextRotateDate: addDaysISO(p.nextRotateDate, 1) };
+            return { ...p, nextRotateDate: later(p.nextRotateDate) };
         }
       }),
     );
@@ -206,7 +209,11 @@ export default function App() {
       </header>
 
       <main className="flex-1 px-4 py-4 pb-28">
-        {!ready ? (
+        {loadError ? (
+          <p className="pt-8 text-center text-terra-dark" role="alert">
+            Податоците не можат да се вчитаат. Затворете ја апликацијата и отворете ја повторно.
+          </p>
+        ) : !ready ? (
           <p className="pt-8 text-center text-forest">Се вчитува…</p>
         ) : selected ? (
           <PlantDetailScreen
@@ -237,7 +244,7 @@ export default function App() {
             onRestore={restorePlants}
           />
         ) : (
-          <AddPlantScreen onSave={addPlant} />
+          <AddPlantScreen winterMode={winterMode} onSave={addPlant} />
         )}
       </main>
 

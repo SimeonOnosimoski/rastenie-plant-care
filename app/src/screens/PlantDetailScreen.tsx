@@ -132,7 +132,12 @@ export default function PlantDetailScreen({ plant, onBack, onUpdate, onDelete }:
     const today = todayISO();
     onUpdate({
       ...plant,
-      schedules: { ...plant.schedules, [field]: next },
+      // Рачна промена на полевањето го заменува и предложениот зимски интервал.
+      schedules: {
+        ...plant.schedules,
+        [field]: next,
+        ...(field === "wateringDays" ? { wateringDaysWinter: undefined } : {}),
+      },
       ...(field === "wateringDays"
         ? { nextWaterDate: addDaysISO(today, next) }
         : { nextFertilizeDate: addDaysISO(today, next) }),

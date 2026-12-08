@@ -54,6 +54,9 @@ function schedulesFrom(o: Record<string, unknown>): Schedules {
     mistingDays: numOrNull(s.mistingDays),
     fertilizingDays: num(s.fertilizingDays, num(o.fertilizeDays, 14)),
     rotatingDays: num(s.rotatingDays, num(o.rotateDays, 7)),
+    ...(numOrNull(s.wateringDaysWinter) !== null
+      ? { wateringDaysWinter: numOrNull(s.wateringDaysWinter)! }
+      : {}),
   };
 }
 
@@ -171,24 +174,20 @@ export function normalizePlant(raw: unknown): Plant | null {
 
 // --- јавен API ---
 
-/** Враќа null само при прво пуштање (нема зачувани податоци). */
+/** Враќа null само при прво пуштање. Грешка при читање се фрла понатаму. */
 export async function loadPlants(): Promise<Plant[] | null> {
-  try {
-    const stored = await get<unknown>(PLANTS_KEY);
-    if (stored === null || stored === undefined) return null;
-    if (!Array.isArray(stored)) return [];
-    const plants: Plant[] = [];
-    let changed = false;
-    for (const raw of stored) {
-      const normalized = normalizePlant(raw);
-      if (normalized) plants.push(normalized);
-      if (!normalized || JSON.stringify(normalized) !== JSON.stringify(raw)) changed = true;
-    }
-    if (changed) await set(PLANTS_KEY, plants); // само-лекување на стари записи
-    return plants;
-  } catch {
-    return null;
+  const stored = await get<unknown>(PLANTS_KEY);
+  if (stored === null || stored === undefined) return null;
+  if (!Array.isArray(stored)) return [];
+  const plants: Plant[] = [];
+  let changed = false;
+  for (const raw of stored) {
+    const normalized = normalizePlant(raw);
+    if (normalized) plants.push(normalized);
+    if (!normalized || JSON.stringify(normalized) !== JSON.stringify(raw)) changed = true;
   }
+  if (changed) await set(PLANTS_KEY, plants); // само-лекување на стари записи
+  return plants;
 }
 
 export async function savePlants(plants: Plant[]): Promise<void> {

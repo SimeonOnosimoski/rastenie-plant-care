@@ -13,6 +13,9 @@ const GEMINI_API_ROOT = "https://generativelanguage.googleapis.com/v1beta";
  */
 const DEFAULT_GEMINI_MODELS = ["gemini-4-hydrogen", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite"];
 
+/** Околу 6 MB слика. Апликацијата праќа многу помали (1024px). */
+const MAX_IMAGE_BASE64_LENGTH = 8_000_000;
+
 const GROQ_API_ROOT = "https://api.groq.com/openai/v1";
 
 const CORS_HEADERS: Record<string, string> = {
@@ -869,10 +872,19 @@ export default {
         return json(normalizeCareGuide(guide));
       }
 
+      if (path === "/diagnose" && !(typeof body.plantNameMk === "string" && body.plantNameMk.trim())) {
+        // Провери пред платениот AI повик.
+        return error('Invalid body. "plantNameMk" is required.', 400);
+      }
+
       // /identify и /diagnose бараат фотографија.
       const image = extractImage(body);
       if (!image) {
         return error('Invalid body. Expected JSON with "imageBase64" (string) and "mimeType" (image/* string).', 400);
+      }
+
+      if (image.imageBase64.length > MAX_IMAGE_BASE64_LENGTH) {
+        return error("Фотографијата е преголема.", 413);
       }
 
       if (path === "/identify") {
@@ -903,12 +915,9 @@ export default {
       if (err instanceof NoVisionModelError) {
         return error(NO_VISION_MODEL_MESSAGE, 502);
       }
-      if (err instanceof UpstreamError) {
-        return error(err.message, 502);
-      }
       const message = err instanceof Error ? err.message : "Unknown error";
       console.error(`Upstream pipeline failure: ${message}`);
-      return error(`Upstream error: ${message}`, 502);
+      return error("Услугата за препознавање моментално не е достапна. Обидете се повторно.", 502);
     }
   },
 };
