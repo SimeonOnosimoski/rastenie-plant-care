@@ -1,8 +1,11 @@
-# Растение — Vision Proxy Worker
+# Мојот Цвет — Vision Proxy Worker
 
 Lightweight Cloudflare Worker that proxies plant photo requests from the
-Android app "Растение" to any **OpenAI-compatible Chat Completions** vision
-endpoint (Groq free tier by default, OpenRouter, etc.).
+"Мојот Цвет" app to a vision model. It uses the **Google Gemini API** when
+`VISION_API_KEY` is a Gemini key (`AIza...`), trying a list of models in turn
+if one is out of daily quota or unavailable, and falls back to an
+**OpenAI-compatible Chat Completions** endpoint (Groq, OpenRouter, ...) for
+other keys.
 The provider API key never leaves the Worker; the app authenticates with a
 shared secret sent in the `X-App-Token` header.
 
@@ -10,9 +13,9 @@ shared secret sent in the `X-App-Token` header.
 
 | Binding | Type | Default | Purpose |
 | --- | --- | --- | --- |
-| `VISION_API_URL` | var | `https://api.groq.com/openai/v1/chat/completions` | OpenAI-compatible chat completions endpoint |
-| `VISION_MODEL` | var | `meta-llama/llama-4-scout-17b-16e-instruct` | Vision-capable model served by that endpoint |
-| `VISION_API_KEY` | secret | — | API key for the provider |
+| `VISION_API_URL` | var | Gemini root in `wrangler.toml` | Only a hint: ignored for Gemini keys, which always call Google directly |
+| `VISION_MODEL` | var | `meta-llama/llama-4-scout-17b-16e-instruct` | Vision model for the Groq / OpenAI-compatible fallback (and an optional Gemini model override) |
+| `VISION_API_KEY` | secret | — | Gemini key (`AIza...`) or Groq / OpenRouter key |
 | `APP_CLIENT_SECRET` | secret | — | Shared secret the Android app sends as `X-App-Token` |
 
 ## Endpoints
@@ -62,8 +65,8 @@ npx wrangler secret put APP_CLIENT_SECRET
 # paste the shared secret that the Android app sends as X-App-Token, then Enter
 ```
 
-The endpoint and model can be changed in `wrangler.toml` (`[vars]`), e.g. for
-OpenRouter:
+For a non-Gemini provider, the endpoint and model can be changed in
+`wrangler.toml` (`[vars]`), e.g. for OpenRouter:
 
 ```toml
 VISION_API_URL = "https://openrouter.ai/api/v1/chat/completions"
@@ -75,7 +78,7 @@ VISION_MODEL = "meta-llama/llama-4-scout"
 Create a `.dev.vars` file in `worker/` (never commit it — it is gitignored):
 
 ```
-VISION_API_KEY=gsk_your_groq_key_here
+VISION_API_KEY=your_gemini_or_groq_key_here
 APP_CLIENT_SECRET=choose-a-shared-secret
 ```
 
@@ -100,5 +103,6 @@ curl -X POST http://127.0.0.1:8787/identify \
 npx wrangler deploy
 ```
 
-The deployed URL is printed at the end; point the Android app at
-`https://rastenie-gemini-proxy.<your-subdomain>.workers.dev`.
+The deployed URL is printed at the end; point the app's `VITE_API_URL` at
+`https://rastenie-gemini-proxy.<your-subdomain>.workers.dev` (the Worker keeps its
+original name, `rastenie-gemini-proxy`, so that the deployed URL does not change).

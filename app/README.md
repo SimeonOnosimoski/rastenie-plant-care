@@ -33,7 +33,7 @@ VITE_APP_TOKEN=<истата тајна како APP_CLIENT_SECRET на Worker-�
 
 ```bash
 npm run build          # прави dist/
-npx cap add android    # само прв пат (веќе направено)
+npx cap add android    # само прв пат (папката android/ не е во репото)
 npm run android:sync   # build + cap sync android
 npm run android:apk    # debug APK: android/app/build/outputs/apk/debug/
 ```
