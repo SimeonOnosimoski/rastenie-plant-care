@@ -20,7 +20,7 @@ shared secret sent in the `X-App-Token` header.
 
 ## Endpoints
 
-Both endpoints require `POST` and a matching `X-App-Token` header
+All endpoints require `POST` and a matching `X-App-Token` header
 (otherwise `401`). CORS is enabled for all responses.
 
 ### `POST /identify`
@@ -29,12 +29,18 @@ Both endpoints require `POST` and a matching `X-App-Token` header
 { "imageBase64": "<base64 image>", "mimeType": "image/jpeg" }
 ```
 
-Returns `{ "candidates": [ ... ] }` — top 3 plant guesses sorted by
-confidence descending, each with a rich Macedonian care profile:
-`shortSummaryMk`, automatic `schedules` (watering/misting/fertilizing/rotating
-days, `mistingDays: null` for plants that hate wet leaves), `quickBadgesMk`
-levels, and a detailed `careGuideMk` (watering, light/spot, humidity/leaves,
-feeding/soil, pruning, common mistake, toxicity warning or `null`).
+Returns `{ "candidates": [ ... ] }`: the top 3 plant guesses sorted by confidence, each with
+`commonNameMk`, `latinName`, `confidence`, `visualCluesMk` and `shortSummaryMk`.
+The care profile is requested separately from `/care-guide`.
+
+### `POST /care-guide`
+
+```json
+{ "commonNameMk": "Монстера", "latinName": "Monstera deliciosa", "userNotes": "" }
+```
+
+Only `commonNameMk` is required. Returns the care profile in Macedonian: `shortSummaryMk`,
+`schedules`, `quickBadgesMk` and `careGuideMk`.
 
 ### `POST /diagnose`
 
@@ -42,8 +48,8 @@ feeding/soil, pruning, common mistake, toxicity warning or `null`).
 { "imageBase64": "<base64 image>", "mimeType": "image/jpeg", "plantNameMk": "Монстера", "symptomsMk": ["Жолти листови", "Дамки на листовите"] }
 ```
 
-`symptomsMk` е опционална листа на симптоми (1-tap чипови во апликацијата)
-што се вградуваат во промптот за постресна дијагноза.
+`symptomsMk` is an optional list of symptoms picked in the app. It is added to the prompt
+to narrow down the diagnosis.
 
 Returns `{ "causes": [ ... ] }` — top 3 problem causes ranked by likelihood,
 in natural Macedonian.
