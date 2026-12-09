@@ -3,9 +3,6 @@ main = "src/index.ts"
 compatibility_date = "2025-01-15"
 
 [vars]
-# Gemini API root. Used as a hint only — the worker ignores VISION_API_URL
-# entirely for AIza... keys and always calls the Google endpoint directly.
-VISION_API_URL = "https://generativelanguage.googleapis.com/v1beta"
 # Optional vision-model override for the Groq (gsk_...) fallback path.
 VISION_MODEL = "meta-llama/llama-4-scout-17b-16e-instruct"
 

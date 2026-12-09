@@ -1,5 +1,4 @@
 export interface Env {
-  VISION_API_URL?: string;
   VISION_API_KEY: string;
   VISION_MODEL?: string;
   APP_CLIENT_SECRET: string;
@@ -15,6 +14,22 @@ const DEFAULT_GEMINI_MODELS = ["gemini-4-hydrogen", "gemini-3.5-flash-lite", "ge
 
 /** Околу 6 MB слика. Апликацијата праќа многу помали (1024px). */
 const MAX_IMAGE_BASE64_LENGTH = 8_000_000;
+
+/** Upper bound on a request body, checked before it is buffered and parsed. */
+const MAX_BODY_BYTES = 9_000_000;
+
+/**
+ * Every string that reaches a prompt is capped here. Without a cap a single
+ * request can spend the whole output-token budget on one repeated field, and
+ * the text is interpolated into the prompt verbatim.
+ */
+const MAX_NAME_LENGTH = 120;
+const MAX_SYMPTOM_LENGTH = 80;
+const MAX_SYMPTOMS = 10;
+
+function cleanBoundedText(v: unknown, max: number): string {
+  return typeof v === "string" ? v.trim().slice(0, max) : "";
+}
 
 const GROQ_API_ROOT = "https://api.groq.com/openai/v1";
 
@@ -589,8 +604,8 @@ function createGeminiAi(env: Env): PlantAi {
 
 function createGroqAi(env: Env): PlantAi {
   const apiKey = trimSecret(env.VISION_API_KEY);
-  // Секогаш Groq-овиот root — VISION_API_URL може да покажува на Gemini
-  // и не смее да се меша туку (инаку /models би бил .../chat/completions/models).
+  // Groq's root is hardcoded. An earlier VISION_API_URL binding was never read,
+  // so pointing it at another OpenAI-compatible host had no effect.
   const baseUrl = GROQ_API_ROOT;
 
   return {
@@ -634,9 +649,12 @@ function createGroqAi(env: Env): PlantAi {
 }
 
 /**
- * Го третира секој клуч како Gemini освен познатите не-Google префикси:
- * gsk_ (Groq) и sk- (OpenAI/OpenRouter). Новите Google AI Studio клучови
- * (53 карактери) немаат AIza префикс, па префиксната детекција не е доволна.
+ * Provider is chosen by exclusion, not by an AIza prefix: current Google AI
+ * Studio keys are 53 characters and do not start with AIza, so a prefix test
+ * would misroute them. Anything that is not a known non-Google prefix
+ * (`gsk_` for Groq, `sk-` for OpenAI/OpenRouter) is treated as a Gemini key.
+ * Note that `sk-` keys are sent to Groq's hardcoded root, so an OpenRouter key
+ * will fail there — only Groq keys work on that path.
  */
 function createPlantAi(env: Env): PlantAi {
   const apiKey = trimSecret(env.VISION_API_KEY);
@@ -853,6 +871,13 @@ export default {
       return error("Server is not configured: VISION_API_KEY is missing.", 500);
     }
 
+    // Reject an oversized body before request.json() buffers it. A chunked
+    // request has no Content-Length, so the per-field limits below still apply.
+    const declaredLength = Number(request.headers.get("Content-Length") ?? "0");
+    if (Number.isFinite(declaredLength) && declaredLength > MAX_BODY_BYTES) {
+      return error("Барањето е преголемо.", 413);
+    }
+
     const body = await readJsonBody(request);
     if (!body) {
       return error("Invalid request: body must be valid JSON.", 400);
@@ -862,17 +887,17 @@ export default {
       const ai = createPlantAi(env);
 
       if (path === "/care-guide") {
-        const commonNameMk = typeof body.commonNameMk === "string" ? body.commonNameMk.trim() : "";
+        const commonNameMk = cleanBoundedText(body.commonNameMk, MAX_NAME_LENGTH);
         if (!commonNameMk) {
           return error('Invalid body. Expected JSON: { "commonNameMk": string, "latinName"?: string, "userNotes"?: string }.', 400);
         }
-        const latinName = typeof body.latinName === "string" ? body.latinName.trim().slice(0, 120) : "";
-        const userNotes = typeof body.userNotes === "string" ? body.userNotes.trim().slice(0, 500) : "";
+        const latinName = cleanBoundedText(body.latinName, MAX_NAME_LENGTH);
+        const userNotes = cleanBoundedText(body.userNotes, 500);
         const guide = await callCareGuide(ai, commonNameMk, latinName, userNotes);
         return json(normalizeCareGuide(guide));
       }
 
-      if (path === "/diagnose" && !(typeof body.plantNameMk === "string" && body.plantNameMk.trim())) {
+      if (path === "/diagnose" && !cleanBoundedText(body.plantNameMk, MAX_NAME_LENGTH)) {
         // Провери пред платениот AI повик.
         return error('Invalid body. "plantNameMk" is required.', 400);
       }
@@ -895,15 +920,15 @@ export default {
       // /diagnose — Stage 1 (vision) па Stage 2 (текст).
       const stage1 = await callStage1Vision(ai, image);
 
-      const plantNameMk = typeof body.plantNameMk === "string" ? body.plantNameMk.trim() : "";
+      const plantNameMk = cleanBoundedText(body.plantNameMk, MAX_NAME_LENGTH);
       if (!plantNameMk) {
         return error('Invalid body. Expected JSON: { "imageBase64": string, "mimeType": string, "plantNameMk": string, "symptomsMk"?: string[] }.', 400);
       }
 
       // Опционални симптоми избрани со 1 допир во апликацијата.
       const symptomsMk = (Array.isArray(body.symptomsMk) ? body.symptomsMk : [])
-        .flatMap((s) => (typeof s === "string" && s.trim() ? [s.trim()] : []))
-        .slice(0, 10);
+        .flatMap((s) => (typeof s === "string" && s.trim() ? [s.trim().slice(0, MAX_SYMPTOM_LENGTH)] : []))
+        .slice(0, MAX_SYMPTOMS);
       const symptomLine =
         symptomsMk.length > 0
           ? `Корисникот пријавува следниве симптоми: ${symptomsMk.join(", ")}. Користете ги за да ги стесните најверојатните причини кон оние што совпаѓаат со симптомите. `
