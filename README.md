@@ -1,4 +1,4 @@
-# Мојот Цвет (Mojot Cvet) — Plant Care App & Vision AI Proxy
+# Растение (Rastenie) — Plant Care App & Vision AI Proxy
 
 **Tech stack:** React, TypeScript, Tailwind CSS, Vite, Capacitor, IndexedDB, Cloudflare Workers
 
@@ -72,6 +72,5 @@ The Worker is only needed for photo identification; see [`worker/README.md`](wor
 - **The Worker has no rate limit**, so a leaked token translates directly into model spend.
 - **Only Gemini and Groq are supported.** The Worker has no configurable base URL; see the
   provider table in [`worker/README.md`](worker/README.md).
-- The app is shown as „Растение“ on the device; "Mojot Cvet" is the project name.
 - The user interface is in Macedonian only.
 - No automated tests; `npm run typecheck` in `worker/` is the only automated check.

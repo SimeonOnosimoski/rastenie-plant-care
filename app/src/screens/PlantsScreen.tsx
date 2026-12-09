@@ -60,13 +60,13 @@ export default function PlantsScreen({
 
   async function exportBackup() {
     const payload = {
-      app: "mojot-cvet",
+      app: "rastenie",
       version: 1,
       exportedAt: new Date().toISOString(),
       plants,
     };
     const json = JSON.stringify(payload, null, 2);
-    const fileName = `mojot-cvet-backup-${todayISO()}.json`;
+    const fileName = `rastenie-backup-${todayISO()}.json`;
 
     // На Android: запиши во Cache и отвори нативен Share sheet (Viber/WhatsApp/Fajlovi).
     if (Capacitor.isNativePlatform()) {
